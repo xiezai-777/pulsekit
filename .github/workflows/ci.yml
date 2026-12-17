@@ -28,4 +28,4 @@ jobs:
       - name: Smoke check CLI & MCP entrypoints
         run: |
           python scripts/pulsekit.py --help
-          python -c "import mcp.server as s; assert len(s.TOOLS) == 8"
+          python -c "import mcp.server as s; assert len(s.TOOLS) == 11"

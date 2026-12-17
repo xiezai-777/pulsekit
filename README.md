@@ -56,29 +56,38 @@ Example `pulsekit status` output:
 Try a few commands:
 
 ```bash
-pulsekit top all --count 5
+pulsekit digest --since 24h --count 10
+pulsekit top all --count 5 --min-score 20
 pulsekit sub LocalLLaMA --sort hot --count 10
 pulsekit search "AI agent" --source all --count 10
+pulsekit user hn:pg --count 5
 pulsekit comments https://news.ycombinator.com/item?id=50924202 --count 15
 pulsekit watch "AI agent" "MCP" --source hn
 ```
 
 ---
 
-## Commands (8 Core Tools)
+## Commands (11 Core Tools)
 
 | Command | Purpose | Example |
 |---|---|---|
 | `status` | Probe all channels concurrently with latency | `pulsekit status` |
-| `top` | Hot/latest feeds (`hn`, `reddit`, `ph`, `all`) | `pulsekit top all --count 5` |
+| `digest` | Cross-platform daily brief with multi-platform resonance highlight | `pulsekit digest --subs LocalLLaMA,programming --since 24h` |
+| `top` | Hot/latest feeds (`hn`, `reddit`, `ph`, `all`) | `pulsekit top all --count 5 --min-score 20` |
 | `search` | Cross-community keyword search | `pulsekit search "MCP" --source all` |
 | `read` | Read a single HN, Reddit, or Product Hunt post | `pulsekit read <url-or-id>` |
 | `comments` | Read a post and its nested comment tree (HN / Reddit) | `pulsekit comments <url-or-id> --depth 3` |
-| `sub` | Browse a subreddit (`hot`, `new`, `top`, `rising`) | `pulsekit sub LocalLLaMA --count 10` |
+| `sub` | Browse a subreddit (auto-filters `[removed]` posts) | `pulsekit sub LocalLLaMA --count 10` |
 | `subreddits` | Search subreddits by name prefix | `pulsekit subreddits LocalLLM` |
+| `user` | Inspect a HN or Reddit user profile & recent posts | `pulsekit user hn:pg` / `pulsekit user u/name` |
+| `batch` | Read multiple URLs/IDs from a file or stdin (`-`) | `pulsekit batch urls.txt --delay 0.5` |
 | `watch` | Track keyword mention velocity vs local rolling median | `pulsekit watch "AI agent" "MCP"` |
 
-Pass `--json` to any command for strict machine-readable JSON on `stdout` (channel & elapsed time go to `stderr`).
+Common flags:
+- `--json`: strict machine-readable JSON on `stdout` (channel & timing go to `stderr`)
+- `--min-score N` / `--since 24h`: score floor & time window filtering (`top`, `digest`, `search`, `sub`)
+- `--no-cache`: bypass the built-in 5-minute local SQLite TTL cache (hits show `(cached)`)
+- `--include-removed`: keep `[removed]`/`[deleted]` Reddit submissions instead of filtering them out
 
 ---
 
@@ -111,7 +120,7 @@ claude mcp add pulsekit -- python3 /path/to/pulsekit/mcp/server.py
 ```
 
 <details>
-<summary>Codex & Cursor MCP configuration (8 exposed tools)</summary>
+<summary>Codex & Cursor MCP configuration (11 exposed tools)</summary>
 
 **Codex** (`~/.codex/config.toml`):
 
@@ -134,7 +143,7 @@ args = ["/path/to/pulsekit/mcp/server.py"]
 }
 ```
 
-Exposed MCP tools: `pulse_status`, `pulse_top`, `pulse_search`, `pulse_read`, `pulse_comments`, `pulse_sub`, `pulse_subreddits`, `pulse_watch`. Each returns both `content` and `structuredContent`, caps output at 100,000 chars, and sets `isError: true` on failures.
+Exposed MCP tools: `pulse_status`, `pulse_digest`, `pulse_top`, `pulse_search`, `pulse_read`, `pulse_comments`, `pulse_sub`, `pulse_subreddits`, `pulse_user`, `pulse_batch`, `pulse_watch`. Each returns both `content` and `structuredContent`, caps output at 100,000 chars, and sets `isError: true` on failures.
 
 </details>
 

@@ -24,8 +24,52 @@ _last_arctic_ts = 0.0
 _ARCTIC_MIN_INTERVAL = 1.0
 
 _SUB_RE = re.compile(r"^[A-Za-z0-9_]{2,32}$")
+_USER_RE = re.compile(r"^[A-Za-z0-9_-]{2,32}$")
+_USER_URL_RE = re.compile(r"reddit\.com/(?:u|user)/([A-Za-z0-9_-]{2,32})", re.IGNORECASE)
 _POST_URL_RE = re.compile(r"reddit\.com/r/([A-Za-z0-9_]+)/comments/([a-z0-9]+)", re.IGNORECASE)
 _SHORT_URL_RE = re.compile(r"redd\.it/([a-z0-9]+)", re.IGNORECASE)
+
+
+def normalize_reddit_username(raw: str) -> str:
+    name = raw.strip()
+    m = _USER_URL_RE.search(name)
+    if m:
+        name = m.group(1)
+    else:
+        for prefix in ("/u/", "u/", "/user/", "user/", "reddit:"):
+            if name.lower().startswith(prefix):
+                name = name[len(prefix) :].strip("/")
+                break
+    if not _USER_RE.match(name):
+        raise ValueError(f"Invalid Reddit username: {raw!r}")
+    return name
+
+
+def extract_reddit_username(target: str) -> str | None:
+    t = target.strip()
+    m = _USER_URL_RE.search(t)
+    if m:
+        return m.group(1)
+    for prefix in ("/u/", "u/", "/user/", "user/", "reddit:"):
+        if t.lower().startswith(prefix):
+            return normalize_reddit_username(t)
+    return None
+
+
+def _is_removed_post(raw: dict[str, Any]) -> bool:
+    """Detect moderator-removed or user-deleted Reddit submissions."""
+    if raw.get("removed_by_category"):
+        return True
+    selftext = str(raw.get("selftext") or "").strip().lower()
+    if selftext in ("[removed]", "[deleted]"):
+        return True
+    title = str(raw.get("title") or "").strip().lower()
+    if title in ("[deleted by user]", "[removed]"):
+        return True
+    author = str(raw.get("author") or "").strip().lower()
+    if author == "[deleted]" and not selftext:
+        return True
+    return False
 
 
 def normalize_subreddit(name: str) -> str:
@@ -119,7 +163,13 @@ def _reddit_json_get(path: str) -> tuple[Any, str]:
     raise http_client.HttpError(last_err or "Reddit JSON failed")
 
 
-def fetch_subreddit(subreddit: str = DEFAULT_SUBREDDIT, sort: str = "hot", count: int = 15) -> tuple[list[dict[str, Any]], str]:
+def fetch_subreddit(
+    subreddit: str = DEFAULT_SUBREDDIT,
+    sort: str = "hot",
+    count: int = 15,
+    *,
+    include_removed: bool = False,
+) -> tuple[list[dict[str, Any]], str]:
     """Fetch posts from a subreddit with reddit.json -> old.reddit.json -> Arctic Shift -> Exa fallback."""
     sub = normalize_subreddit(subreddit)
     count = max(1, min(count, 50))
@@ -129,21 +179,31 @@ def fetch_subreddit(subreddit: str = DEFAULT_SUBREDDIT, sort: str = "hot", count
     errors: list[str] = []
 
     try:
-        qs = urlencode({"limit": count, "raw_json": 1})
+        fetch_n = min(count * 2, 50) if not include_removed else count
+        qs = urlencode({"limit": fetch_n, "raw_json": 1})
         data, chan = _reddit_json_get(f"/r/{sub}/{sort}.json?{qs}")
         children = data.get("data", {}).get("children", [])
-        posts = [_normalize_reddit_post(c.get("data", {})) for c in children if isinstance(c, dict)]
+        posts = [
+            _normalize_reddit_post(c.get("data", {}))
+            for c in children
+            if isinstance(c, dict) and (include_removed or not _is_removed_post(c.get("data", {})))
+        ]
         if posts:
             return posts[:count], chan
     except Exception as exc:
         errors.append(str(exc))
 
     try:
-        # Bounded window (after=14d) avoids Arctic Shift 422 timeouts
-        params = urlencode({"subreddit": sub, "sort": "desc", "limit": min(count * 2, 50), "after": "14d"})
+        # Bounded window (after=14d) avoids Arctic Shift 422 timeouts; over-fetch to compensate for removed posts
+        fetch_n = min(max(count * 3, 25), 100)
+        params = urlencode({"subreddit": sub, "sort": "desc", "limit": fetch_n, "after": "14d"})
         data = _arctic_get(f"/posts/search?{params}")
         rows = data.get("data") or []
-        posts = [_normalize_reddit_post(r) for r in rows if isinstance(r, dict)]
+        posts = [
+            _normalize_reddit_post(r)
+            for r in rows
+            if isinstance(r, dict) and (include_removed or not _is_removed_post(r))
+        ]
         if sort in ("hot", "top"):
             posts.sort(key=lambda p: (p["score"], p["comments_count"]), reverse=True)
         if posts:
@@ -230,15 +290,20 @@ def _arctic_sub_search(
     *,
     count: int,
     use_title_filter: bool = True,
+    include_removed: bool = False,
 ) -> list[dict[str, Any]]:
     """Search a subreddit via Arctic Shift, falling back to a fast index scan + local filter."""
     if use_title_filter:
         try:
             params = urlencode(
-                {"subreddit": sub, "title": query, "sort": "desc", "limit": count, "after": "14d"}
+                {"subreddit": sub, "title": query, "sort": "desc", "limit": min(count * 3, 50), "after": "14d"}
             )
             data = _arctic_get(f"/posts/search?{params}", retries=1)
-            posts = [_normalize_reddit_post(r) for r in (data.get("data") or []) if isinstance(r, dict)]
+            posts = [
+                _normalize_reddit_post(r)
+                for r in (data.get("data") or [])
+                if isinstance(r, dict) and (include_removed or not _is_removed_post(r))
+            ]
             if posts:
                 return posts[:count]
         except Exception:
@@ -246,7 +311,11 @@ def _arctic_sub_search(
 
     params = urlencode({"subreddit": sub, "sort": "desc", "limit": 50, "after": "7d"})
     data = _arctic_get(f"/posts/search?{params}", retries=0)
-    posts = [_normalize_reddit_post(r) for r in (data.get("data") or []) if isinstance(r, dict)]
+    posts = [
+        _normalize_reddit_post(r)
+        for r in (data.get("data") or [])
+        if isinstance(r, dict) and (include_removed or not _is_removed_post(r))
+    ]
     matched = [p for p in posts if _matches_query(p, query)]
     return matched[:count]
 
@@ -257,6 +326,7 @@ def search(
     subreddit: str | None = None,
     count: int = 10,
     sort: str = "relevance",
+    include_removed: bool = False,
 ) -> tuple[list[dict[str, Any]], str]:
     """Search Reddit posts with direct JSON -> Arctic Shift -> You/Exa/SearXNG -> Arctic Shift default-subs fallback."""
     count = max(1, min(count, 50))
@@ -266,7 +336,7 @@ def search(
     try:
         qs_dict: dict[str, Any] = {
             "q": query,
-            "limit": count,
+            "limit": min(count * 2, 50) if not include_removed else count,
             "sort": "new" if sort == "date" else "relevance",
             "raw_json": 1,
         }
@@ -277,7 +347,11 @@ def search(
             path = f"/search.json?{urlencode(qs_dict)}"
         data, chan = _reddit_json_get(path)
         children = data.get("data", {}).get("children", [])
-        posts = [_normalize_reddit_post(c.get("data", {})) for c in children if isinstance(c, dict)]
+        posts = [
+            _normalize_reddit_post(c.get("data", {}))
+            for c in children
+            if isinstance(c, dict) and (include_removed or not _is_removed_post(c.get("data", {})))
+        ]
         if posts:
             return posts[:count], chan
     except Exception as exc:
@@ -285,7 +359,9 @@ def search(
 
     if sub:
         try:
-            posts = _arctic_sub_search(sub, query, count=count, use_title_filter=True)
+            posts = _arctic_sub_search(
+                sub, query, count=count, use_title_filter=True, include_removed=include_removed
+            )
             if posts:
                 return posts[:count], "reddit:arctic-shift"
         except Exception as exc:
@@ -324,7 +400,9 @@ def search(
             if len(merged) >= count:
                 break
             try:
-                posts = _arctic_sub_search(candidate_sub, query, count=count, use_title_filter=False)
+                posts = _arctic_sub_search(
+                    candidate_sub, query, count=count, use_title_filter=False, include_removed=include_removed
+                )
                 for post in posts:
                     pid = post["id"] or post["discussion_url"]
                     if pid in seen_ids:
@@ -561,6 +639,62 @@ def search_subreddits(prefix: str, count: int = 10) -> tuple[list[dict[str, Any]
         errors.append(str(exc))
 
     raise RuntimeError("All subreddit search channels failed: " + "; ".join(errors))
+
+
+def fetch_user(
+    username: str,
+    count: int = 10,
+    *,
+    include_removed: bool = False,
+) -> tuple[dict[str, Any], str]:
+    """Fetch Reddit user recent posts via reddit.json -> Arctic Shift fallback."""
+    user = normalize_reddit_username(username)
+    count = max(1, min(count, 50))
+    profile: dict[str, Any] = {
+        "source": "reddit",
+        "username": user,
+        "url": f"https://www.reddit.com/user/{user}/",
+        "karma": 0,
+        "created_at": "",
+        "about": "",
+        "posts": [],
+    }
+    errors: list[str] = []
+
+    try:
+        about_data, chan = _reddit_json_get(f"/user/{user}/about.json?raw_json=1")
+        ad = about_data.get("data", {})
+        profile["karma"] = int(ad.get("total_karma") or (int(ad.get("link_karma") or 0) + int(ad.get("comment_karma") or 0)))
+        profile["created_at"] = _iso_from_ts(ad.get("created_utc"))
+        profile["about"] = clean_inline(ad.get("subreddit", {}).get("public_description") or "", max_len=300)
+        sub_data, _ = _reddit_json_get(f"/user/{user}/submitted.json?limit={min(count * 2, 50)}&raw_json=1")
+        children = sub_data.get("data", {}).get("children", [])
+        posts = [
+            _normalize_reddit_post(c.get("data", {}))
+            for c in children
+            if isinstance(c, dict) and (include_removed or not _is_removed_post(c.get("data", {})))
+        ]
+        profile["posts"] = posts[:count]
+        return profile, chan
+    except Exception as exc:
+        errors.append(str(exc))
+
+    try:
+        fetch_n = min(max(count * 2, 20), 50)
+        params = urlencode({"author": user, "sort": "desc", "limit": fetch_n, "after": "90d"})
+        data = _arctic_get(f"/posts/search?{params}")
+        rows = data.get("data") or []
+        posts = [
+            _normalize_reddit_post(r)
+            for r in rows
+            if isinstance(r, dict) and (include_removed or not _is_removed_post(r))
+        ]
+        profile["posts"] = posts[:count]
+        return profile, "reddit:arctic-shift"
+    except Exception as exc:
+        errors.append(f"arctic-shift({exc})")
+
+    raise RuntimeError(f"Failed to fetch Reddit user u/{user}: " + "; ".join(errors))
 
 
 def probe_reddit_json() -> tuple[bool, str]:

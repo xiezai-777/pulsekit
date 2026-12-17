@@ -17,6 +17,30 @@ FIREBASE_BASE = "https://hacker-news.firebaseio.com/v0"
 HNRSS_BASE = "https://hnrss.org"
 
 _HN_ID_RE = re.compile(r"(?:item\?id=|^)(\d+)$")
+_HN_USER_URL_RE = re.compile(r"news\.ycombinator\.com/user\?id=([A-Za-z0-9_-]{1,32})")
+_HN_USER_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+
+
+def normalize_hn_username(raw: str) -> str:
+    name = raw.strip()
+    m = _HN_USER_URL_RE.search(name)
+    if m:
+        name = m.group(1)
+    elif name.lower().startswith("hn:"):
+        name = name[3:].strip()
+    if not _HN_USER_RE.match(name):
+        raise ValueError(f"Invalid Hacker News username: {raw!r}")
+    return name
+
+
+def extract_hn_username(target: str) -> str | None:
+    t = target.strip()
+    m = _HN_USER_URL_RE.search(t)
+    if m:
+        return m.group(1)
+    if t.lower().startswith("hn:"):
+        return normalize_hn_username(t)
+    return None
 
 
 def extract_hn_id(target: str) -> str | None:
@@ -261,6 +285,60 @@ def read_item(item_id: str, *, include_comments: bool = False, comment_count: in
         errors.append(f"firebase({exc})")
 
     raise RuntimeError(f"Failed to read HN item {item_id}: " + "; ".join(errors))
+
+
+def fetch_user(username: str, count: int = 10) -> tuple[dict[str, Any], str]:
+    """Fetch Hacker News user profile (Firebase) and recent stories (Algolia -> Firebase)."""
+    user = normalize_hn_username(username)
+    count = max(1, min(count, 50))
+    profile: dict[str, Any] = {
+        "source": "hn",
+        "username": user,
+        "url": f"https://news.ycombinator.com/user?id={user}",
+        "karma": 0,
+        "created_at": "",
+        "about": "",
+        "posts": [],
+    }
+    used: list[str] = []
+    submitted_ids: list[int] = []
+    errors: list[str] = []
+
+    try:
+        fb = http_client.request(f"{FIREBASE_BASE}/user/{user}.json", timeout=10.0).json()
+        if isinstance(fb, dict):
+            profile["karma"] = int(fb.get("karma") or 0)
+            profile["created_at"] = _iso_from_ts(fb.get("created"))
+            profile["about"] = clean_text(fb.get("about") or "", max_len=1000)
+            submitted_ids = list(fb.get("submitted") or [])
+            used.append("hn:firebase")
+    except Exception as exc:
+        errors.append(f"firebase-user({exc})")
+
+    try:
+        params = urlencode({"tags": f"story,author_{user}", "hitsPerPage": count})
+        hits = http_client.request(f"{ALGOLIA_BASE}/search_by_date?{params}", timeout=10.0).json().get("hits", [])
+        profile["posts"] = [_normalize_algolia_hit(h) for h in hits[:count]]
+        used.append("hn:algolia")
+    except Exception as exc:
+        errors.append(f"algolia-stories({exc})")
+        if submitted_ids:
+            def _get_sub(sid: int) -> dict[str, Any] | None:
+                try:
+                    d = http_client.request(f"{FIREBASE_BASE}/item/{sid}.json", timeout=8.0).json()
+                    if isinstance(d, dict) and d.get("type") == "story" and not d.get("deleted"):
+                        return _normalize_firebase_item(d)
+                except Exception:
+                    return None
+                return None
+
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                posts = [x for x in pool.map(_get_sub, submitted_ids[: count * 3]) if x]
+            profile["posts"] = posts[:count]
+
+    if not used:
+        raise RuntimeError(f"Failed to fetch HN user {user}: " + "; ".join(errors))
+    return profile, "+".join(used)
 
 
 def probe_algolia() -> tuple[bool, str]:

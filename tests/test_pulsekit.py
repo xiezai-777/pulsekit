@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -14,7 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from mcp import server as mcp_server  # noqa: E402
-from pulsekit import core, http_client, sanitize  # noqa: E402
+from pulsekit import cache, core, http_client, sanitize  # noqa: E402
 from pulsekit.channels import hn, producthunt, reddit  # noqa: E402
 
 
@@ -223,7 +225,10 @@ class McpServerTests(unittest.TestCase):
         tool_names = {t["name"] for t in list_resp["result"]["tools"]}
         self.assertIn("pulse_search", tool_names)
         self.assertIn("pulse_comments", tool_names)
-        self.assertEqual(len(tool_names), 8)
+        self.assertIn("pulse_digest", tool_names)
+        self.assertIn("pulse_user", tool_names)
+        self.assertIn("pulse_batch", tool_names)
+        self.assertEqual(len(tool_names), 11)
 
         with patch("pulsekit.core.cmd_top", return_value={"source": "hn", "channel": "hn:algolia", "items": []}):
             call_resp = mcp_server.handle_message(
@@ -236,6 +241,168 @@ class McpServerTests(unittest.TestCase):
             )
         self.assertFalse(call_resp["result"]["isError"])
         self.assertEqual(call_resp["result"]["structuredContent"]["channel"], "hn:algolia")
+
+
+class V02FeatureTests(unittest.TestCase):
+    def test_removed_reddit_posts_filtered_by_default(self) -> None:
+        payload = {
+            "data": [
+                {
+                    "id": "r1",
+                    "subreddit": "LocalLLaMA",
+                    "title": "Removed post",
+                    "author": "user1",
+                    "score": 10,
+                    "num_comments": 1,
+                    "created_utc": 1700000000,
+                    "selftext": "[removed]",
+                },
+                {
+                    "id": "r2",
+                    "subreddit": "LocalLLaMA",
+                    "title": "Real benchmark",
+                    "author": "user2",
+                    "score": 55,
+                    "num_comments": 8,
+                    "created_utc": 1700000100,
+                    "selftext": "Detailed numbers here.",
+                },
+            ]
+        }
+
+        def fake_request(url: str, **kwargs):
+            if "www.reddit.com" in url or "old.reddit.com" in url:
+                raise http_client.HttpError("Blocked", status=403)
+            return FakeResp(json.dumps(payload))
+
+        with patch("pulsekit.http_client.request", side_effect=fake_request), patch("time.sleep"):
+            clean_items, _ = reddit.fetch_subreddit("LocalLLaMA", count=5, include_removed=False)
+            all_items, _ = reddit.fetch_subreddit("LocalLLaMA", count=5, include_removed=True)
+        self.assertEqual([i["id"] for i in clean_items], ["r2"])
+        self.assertEqual([i["id"] for i in all_items], ["r2", "r1"])
+
+    def test_filter_items_min_score_and_since(self) -> None:
+        now = dt.datetime(2026, 12, 17, 12, 0, tzinfo=dt.timezone.utc)
+        items = [
+            {"title": "Fresh high", "score": 80, "created_at": "2026-12-17T06:00:00Z"},
+            {"title": "Fresh low", "score": 5, "created_at": "2026-12-17T08:00:00Z"},
+            {"title": "Old high", "score": 200, "created_at": "2026-12-10T08:00:00Z"},
+        ]
+        filtered = core.filter_items(items, min_score=20, since="24h", now=now)
+        self.assertEqual([i["title"] for i in filtered], ["Fresh high"])
+
+    def test_digest_merges_cross_platform_resonance(self) -> None:
+        hn_rows = [
+            {
+                "source": "hn",
+                "id": "1",
+                "title": "Pulsekit zero dependency agent radar",
+                "url": "https://example.org/pulsekit?utm_source=hn",
+                "discussion_url": "https://news.ycombinator.com/item?id=1",
+                "score": 120,
+                "comments_count": 30,
+                "created_at": "2026-12-17T05:00:00Z",
+                "summary": "",
+            },
+            {
+                "source": "hn",
+                "id": "2",
+                "title": "Standalone high-score story",
+                "url": "https://example.org/other",
+                "discussion_url": "https://news.ycombinator.com/item?id=2",
+                "score": 500,
+                "comments_count": 100,
+                "created_at": "2026-12-17T05:00:00Z",
+                "summary": "",
+            },
+        ]
+        rd_rows = [
+            {
+                "source": "reddit",
+                "id": "abc",
+                "subreddit": "LocalLLaMA",
+                "title": "Pulsekit released",
+                "url": "https://www.example.org/pulsekit/",
+                "discussion_url": "https://www.reddit.com/r/LocalLLaMA/comments/abc/",
+                "score": 90,
+                "comments_count": 18,
+                "created_at": "2026-12-17T06:00:00Z",
+                "summary": "Zero deps!",
+            }
+        ]
+        with (
+            patch("pulsekit.channels.hn.fetch_top", return_value=(hn_rows, "hn:algolia")),
+            patch("pulsekit.channels.reddit.fetch_subreddit", return_value=(rd_rows, "reddit:arctic-shift")),
+            patch("pulsekit.channels.producthunt.fetch_top", return_value=([], "ph:atom")),
+        ):
+            res = core.cmd_digest(["LocalLLaMA"], since=None, count=10, use_cache=False)
+        self.assertEqual(res["cross_platform_count"], 1)
+        # Cross-platform story promoted ahead of higher-score single-platform story
+        self.assertTrue(res["items"][0]["cross_platform"])
+        self.assertEqual(res["items"][0]["sources"], ["hn", "reddit"])
+        self.assertEqual(len(res["items"][0]["also_on"]), 1)
+
+    def test_digest_balances_platforms_round_robin(self) -> None:
+        hn_rows = [
+            {"source": "hn", "id": f"h{i}", "title": f"HN {i}", "url": f"https://h{i}.example", "score": 1000 - i, "comments_count": 50, "created_at": ""}
+            for i in range(5)
+        ]
+        rd_rows = [
+            {"source": "reddit", "id": "r1", "subreddit": "LocalLLaMA", "title": "Reddit 1", "url": "https://r1.example", "score": 25, "comments_count": 4, "created_at": ""}
+        ]
+        ph_rows = [
+            {"source": "ph", "id": "p1", "title": "PH Launch 1", "url": "https://p1.example", "score": 0, "comments_count": 0, "created_at": ""}
+        ]
+        with (
+            patch("pulsekit.channels.hn.fetch_top", return_value=(hn_rows, "hn:algolia")),
+            patch("pulsekit.channels.reddit.fetch_subreddit", return_value=(rd_rows, "reddit:arctic-shift")),
+            patch("pulsekit.channels.producthunt.fetch_top", return_value=(ph_rows, "ph:atom")),
+        ):
+            res = core.cmd_digest(["LocalLLaMA"], since=None, count=3, use_cache=False)
+        self.assertEqual([i["source"] for i in res["items"]], ["hn", "reddit", "ph"])
+
+    def test_sqlite_cache_hit_and_bypass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "cache.db"
+            calls = {"n": 0}
+
+            def producer():
+                calls["n"] += 1
+                return {"channel": "hn:algolia", "items": [{"id": str(calls["n"])}]}
+
+            with patch.dict(os.environ, {"PULSEKIT_CACHE": str(db_path), "PULSEKIT_CACHE_TTL": "300"}):
+                first = core._cached_call("top", {"source": "hn"}, producer, use_cache=True)
+                second = core._cached_call("top", {"source": "hn"}, producer, use_cache=True)
+                bypassed = core._cached_call("top", {"source": "hn"}, producer, use_cache=False)
+
+            self.assertEqual(calls["n"], 2)
+            self.assertEqual(first["channel"], "hn:algolia")
+            self.assertIn("(cached)", second["channel"])
+            self.assertTrue(second.get("cached"))
+            self.assertEqual(bypassed["items"][0]["id"], "2")
+            self.assertGreaterEqual(cache.clear(path=db_path), 1)
+
+    def test_user_and_batch_error_isolation(self) -> None:
+        fake_user = {
+            "source": "hn",
+            "username": "pg",
+            "url": "https://news.ycombinator.com/user?id=pg",
+            "karma": 157000,
+            "created_at": "2006-10-09T00:00:00Z",
+            "about": "Founder",
+            "posts": [],
+        }
+        with patch("pulsekit.channels.hn.fetch_user", return_value=(fake_user, "hn:firebase+hn:algolia")):
+            u_res = core.cmd_user("hn:pg", use_cache=False)
+        self.assertEqual(u_res["user"]["username"], "pg")
+        self.assertEqual(u_res["user"]["karma"], 157000)
+
+        fake_post = {"post": {"source": "hn", "id": "1", "title": "Hello", "score": 10}, "channel": "hn:algolia"}
+        with patch("pulsekit.core.cmd_read", side_effect=[fake_post, ValueError("Unrecognized")]):
+            b_res = core.cmd_batch(["1", "bad_target", "# comment line"], delay=0.0, use_cache=False)
+        self.assertEqual(b_res["summary"], {"total": 2, "ok": 1, "failed": 1})
+        self.assertTrue(b_res["results"][0]["ok"])
+        self.assertFalse(b_res["results"][1]["ok"])
 
 
 if __name__ == "__main__":

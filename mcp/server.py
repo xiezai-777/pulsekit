@@ -34,6 +34,27 @@ TOOLS: list[dict[str, Any]] = [
                 "subreddit": {"type": "string", "default": "LocalLLaMA"},
                 "category": {"type": "string", "description": "Product Hunt category slug"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 50, "default": 15},
+                "min_score": {"type": "integer", "minimum": 0, "default": 0},
+                "since": {"type": "string", "description": "Time window filter, e.g. 6h, 24h, 3d"},
+                "include_removed": {"type": "boolean", "default": False},
+                "no_cache": {"type": "boolean", "default": False},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pulse_digest",
+        "description": "Generate a cross-platform daily brief across HN, Reddit, and Product Hunt with multi-platform resonance detection.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "subreddits": {"type": "array", "items": {"type": "string"}, "default": ["LocalLLaMA", "programming"]},
+                "category": {"type": "string"},
+                "count": {"type": "integer", "minimum": 1, "maximum": 50, "default": 15},
+                "since": {"type": "string", "default": "24h"},
+                "min_score": {"type": "integer", "minimum": 0, "default": 0},
+                "include_removed": {"type": "boolean", "default": False},
+                "no_cache": {"type": "boolean", "default": False},
             },
             "additionalProperties": False,
         },
@@ -49,6 +70,10 @@ TOOLS: list[dict[str, Any]] = [
                 "subreddit": {"type": "string"},
                 "sort": {"type": "string", "enum": ["relevance", "date"], "default": "relevance"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
+                "min_score": {"type": "integer", "minimum": 0, "default": 0},
+                "since": {"type": "string"},
+                "include_removed": {"type": "boolean", "default": False},
+                "no_cache": {"type": "boolean", "default": False},
             },
             "required": ["query"],
             "additionalProperties": False,
@@ -59,7 +84,10 @@ TOOLS: list[dict[str, Any]] = [
         "description": "Read a post from Hacker News (ID or URL), Reddit (URL or t3_id), or Product Hunt (URL).",
         "inputSchema": {
             "type": "object",
-            "properties": {"target": {"type": "string"}},
+            "properties": {
+                "target": {"type": "string"},
+                "no_cache": {"type": "boolean", "default": False},
+            },
             "required": ["target"],
             "additionalProperties": False,
         },
@@ -73,6 +101,7 @@ TOOLS: list[dict[str, Any]] = [
                 "target": {"type": "string"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
                 "depth": {"type": "integer", "minimum": 0, "maximum": 6, "default": 3},
+                "no_cache": {"type": "boolean", "default": False},
             },
             "required": ["target"],
             "additionalProperties": False,
@@ -87,6 +116,10 @@ TOOLS: list[dict[str, Any]] = [
                 "subreddit": {"type": "string"},
                 "sort": {"type": "string", "enum": ["hot", "new", "top", "rising"], "default": "hot"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 50, "default": 15},
+                "min_score": {"type": "integer", "minimum": 0, "default": 0},
+                "since": {"type": "string"},
+                "include_removed": {"type": "boolean", "default": False},
+                "no_cache": {"type": "boolean", "default": False},
             },
             "required": ["subreddit"],
             "additionalProperties": False,
@@ -100,8 +133,42 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "prefix": {"type": "string"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+                "no_cache": {"type": "boolean", "default": False},
             },
             "required": ["prefix"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pulse_user",
+        "description": "Inspect a Hacker News or Reddit user's profile and recent submissions (e.g. hn:pg, u/username).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target": {"type": "string"},
+                "source": {"type": "string", "enum": ["auto", "hn", "reddit"], "default": "auto"},
+                "count": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
+                "include_removed": {"type": "boolean", "default": False},
+                "no_cache": {"type": "boolean", "default": False},
+            },
+            "required": ["target"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "pulse_batch",
+        "description": "Read multiple HN, Reddit, or Product Hunt URLs/IDs sequentially with rate pacing and error isolation.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "targets": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 50},
+                "delay": {"type": "number", "minimum": 0, "maximum": 10, "default": 0.5},
+                "include_comments": {"type": "boolean", "default": False},
+                "comment_count": {"type": "integer", "minimum": 1, "maximum": 30, "default": 5},
+                "depth": {"type": "integer", "minimum": 0, "maximum": 4, "default": 2},
+                "no_cache": {"type": "boolean", "default": False},
+            },
+            "required": ["targets"],
             "additionalProperties": False,
         },
     },
@@ -123,6 +190,7 @@ TOOLS: list[dict[str, Any]] = [
 
 
 def _dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    use_cache = not bool(args.get("no_cache", False))
     if name == "pulse_status":
         return core.cmd_status()
     if name == "pulse_top":
@@ -132,6 +200,20 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             subreddit=args.get("subreddit", "LocalLLaMA"),
             category=args.get("category"),
             count=int(args.get("count", 15)),
+            min_score=int(args.get("min_score", 0)),
+            since=args.get("since"),
+            include_removed=bool(args.get("include_removed", False)),
+            use_cache=use_cache,
+        )
+    if name == "pulse_digest":
+        return core.cmd_digest(
+            subreddits=args.get("subreddits"),
+            category=args.get("category"),
+            count=int(args.get("count", 15)),
+            since=args.get("since", "24h"),
+            min_score=int(args.get("min_score", 0)),
+            include_removed=bool(args.get("include_removed", False)),
+            use_cache=use_cache,
         )
     if name == "pulse_search":
         return core.cmd_search(
@@ -140,23 +222,49 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             subreddit=args.get("subreddit"),
             sort=args.get("sort", "relevance"),
             count=int(args.get("count", 10)),
+            min_score=int(args.get("min_score", 0)),
+            since=args.get("since"),
+            include_removed=bool(args.get("include_removed", False)),
+            use_cache=use_cache,
         )
     if name == "pulse_read":
-        return core.cmd_read(args["target"])
+        return core.cmd_read(args["target"], use_cache=use_cache)
     if name == "pulse_comments":
         return core.cmd_comments(
             args["target"],
             count=int(args.get("count", 20)),
             depth=int(args.get("depth", 3)),
+            use_cache=use_cache,
         )
     if name == "pulse_sub":
         return core.cmd_sub(
             args["subreddit"],
             sort=args.get("sort", "hot"),
             count=int(args.get("count", 15)),
+            min_score=int(args.get("min_score", 0)),
+            since=args.get("since"),
+            include_removed=bool(args.get("include_removed", False)),
+            use_cache=use_cache,
         )
     if name == "pulse_subreddits":
-        return core.cmd_subreddits(args["prefix"], count=int(args.get("count", 10)))
+        return core.cmd_subreddits(args["prefix"], count=int(args.get("count", 10)), use_cache=use_cache)
+    if name == "pulse_user":
+        return core.cmd_user(
+            args["target"],
+            source=args.get("source", "auto"),
+            count=int(args.get("count", 10)),
+            include_removed=bool(args.get("include_removed", False)),
+            use_cache=use_cache,
+        )
+    if name == "pulse_batch":
+        return core.cmd_batch(
+            list(args["targets"]),
+            delay=float(args.get("delay", 0.5)),
+            include_comments=bool(args.get("include_comments", False)),
+            comment_count=int(args.get("comment_count", 5)),
+            depth=int(args.get("depth", 2)),
+            use_cache=use_cache,
+        )
     if name == "pulse_watch":
         return core.cmd_watch(
             list(args["keywords"]),

@@ -32,6 +32,8 @@ Reddit frequently returns `HTTP 403` to datacenter IPs and automated clients on 
 | Variable | Default | Purpose |
 |---|---|---|
 | `PULSEKIT_STATE` | `~/.pulsekit_state.json` | Custom JSON state path for `watch` velocity baselines |
+| `PULSEKIT_CACHE` | `~/.pulsekit_cache.db` | Local SQLite TTL cache database path |
+| `PULSEKIT_CACHE_TTL` | `300` | Cache TTL in seconds (`0` disables caching globally) |
 | `PULSEKIT_EXA` | `1` | Set to `0` to disable anonymous Exa MCP fallback |
 | `PULSEKIT_EXA_API_KEY` | _(unset)_ | Optional Exa API key to raise anonymous IP rate limits |
 | `PULSEKIT_EXA_MCP_URL` | `https://mcp.exa.ai/mcp` | Custom Exa MCP endpoint |

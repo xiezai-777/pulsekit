@@ -56,29 +56,38 @@ pip install .
 常用示例：
 
 ```bash
-pulsekit top all --count 5
+pulsekit digest --since 24h --count 10
+pulsekit top all --count 5 --min-score 20
 pulsekit sub LocalLLaMA --sort hot --count 10
 pulsekit search "AI agent" --source all --count 10
+pulsekit user hn:pg --count 5
 pulsekit comments https://news.ycombinator.com/item?id=50924202 --count 15
 pulsekit watch "AI agent" "MCP" --source hn
 ```
 
 ---
 
-## 八条核心命令
+## 十一条核心命令
 
 | 命令 | 作用 | 示例 |
 |---|---|---|
 | `status` | 并行探测所有免费通道状态与延迟 | `pulsekit status` |
-| `top` | 拉取热门/最新榜单（`hn` / `reddit` / `ph` / `all`） | `pulsekit top all --count 5` |
+| `digest` | 跨平台每日简报，自动置顶高亮多榜共振热点 | `pulsekit digest --subs LocalLLaMA,programming --since 24h` |
+| `top` | 拉取热门/最新榜单（`hn` / `reddit` / `ph` / `all`） | `pulsekit top all --count 5 --min-score 20` |
 | `search` | 跨三平台关键词搜索 | `pulsekit search "MCP" --source all` |
 | `read` | 读取单条 HN / Reddit / Product Hunt 帖详情 | `pulsekit read <url-or-id>` |
 | `comments` | 读取帖子正文与嵌套评论树（HN / Reddit） | `pulsekit comments <url-or-id> --depth 3` |
-| `sub` | 浏览指定 Subreddit（`hot`/`new`/`top`/`rising`） | `pulsekit sub LocalLLaMA --count 10` |
+| `sub` | 浏览指定 Subreddit（默认过滤 `[removed]` 脏帖） | `pulsekit sub LocalLLaMA --count 10` |
 | `subreddits` | 按前缀检索 Subreddit 社区 | `pulsekit subreddits LocalLLM` |
+| `user` | 查看 HN / Reddit 用户资料与近期发帖 | `pulsekit user hn:pg` / `pulsekit user u/name` |
+| `batch` | 从文件或标准输入（`-`）批量读帖（带限速与失败隔离） | `pulsekit batch urls.txt --delay 0.5` |
 | `watch` | 跟踪关键词热度相对本地历史中位数的涨速 | `pulsekit watch "AI agent" "MCP"` |
 
-任意命令加 `--json` 即可在 `stdout` 输出严格 JSON（通道与耗时输出到 `stderr`）。
+常用全局参数：
+- `--json`：`stdout` 输出严格 JSON（通道与耗时写入 `stderr`）
+- `--min-score N` / `--since 24h`：分数下限与时间窗口过滤（支持 `top`、`digest`、`search`、`sub`）
+- `--no-cache`：跳过内置 5 分钟本地 SQLite 缓存（命中缓存时通道标注 `(cached)`）
+- `--include-removed`：保留 `[removed]`/`[deleted]` 的 Reddit 帖子
 
 ---
 
@@ -111,7 +120,7 @@ claude mcp add pulsekit -- python3 /path/to/pulsekit/mcp/server.py
 ```
 
 <details>
-<summary>Codex 与 Cursor 的 MCP 配置片段（暴露 8 个工具）</summary>
+<summary>Codex 与 Cursor 的 MCP 配置片段（暴露 11 个工具）</summary>
 
 **Codex**（`~/.codex/config.toml`）：
 
@@ -134,7 +143,7 @@ args = ["/path/to/pulsekit/mcp/server.py"]
 }
 ```
 
-暴露 8 个 MCP 工具：`pulse_status`、`pulse_top`、`pulse_search`、`pulse_read`、`pulse_comments`、`pulse_sub`、`pulse_subreddits`、`pulse_watch`。同时返回 `content` 与 `structuredContent`，带 100,000 字符安全上限与规范 `isError` 报错。
+暴露 11 个 MCP 工具：`pulse_status`、`pulse_digest`、`pulse_top`、`pulse_search`、`pulse_read`、`pulse_comments`、`pulse_sub`、`pulse_subreddits`、`pulse_user`、`pulse_batch`、`pulse_watch`。同时返回 `content` 与 `structuredContent`，带 100,000 字符安全上限与规范 `isError` 报错。
 
 </details>
 
