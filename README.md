@@ -1,4 +1,4 @@
-# pulsekit
+<h1><img src="https://raw.githubusercontent.com/xiezai-777/pulsekit/main/assets/logo.svg" width="36" height="36" align="absmiddle" alt="pulsekit logo" /> pulsekit</h1>
 
 **English** · [简体中文](https://github.com/xiezai-777/pulsekit/blob/main/README_CN.md)
 
@@ -15,6 +15,10 @@ Ships as one zero-dependency package covering three workflows out of the box:
 - **CLI** (`pip install pulsekit-mcp` → `pulsekit`, or `scripts/pulsekit.py` from source)
 - **MCP Server** (`uvx pulsekit-mcp` zero-clone 1-liner, or `mcp/server.py`, stdlib JSON-RPC 2.0)
 - **Agent Skill** (`SKILL.md` for Muse, Claude Code, Codex, and OpenClaw)
+
+![pulsekit live terminal demo](https://raw.githubusercontent.com/xiezai-777/pulsekit/main/assets/demo.gif)
+
+_Captured from real live requests (`pulsekit status`, `pulsekit digest`, and repeat SQLite TTL cache hit); network waits are shortened._
 
 ---
 

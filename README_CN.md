@@ -1,4 +1,4 @@
-# pulsekit
+<h1><img src="https://raw.githubusercontent.com/xiezai-777/pulsekit/main/assets/logo.svg" width="36" height="36" align="absmiddle" alt="pulsekit logo" /> pulsekit</h1>
 
 [English](https://github.com/xiezai-777/pulsekit/blob/main/README.md) · **简体中文**
 
@@ -15,6 +15,10 @@
 - **CLI 命令行**（`pip install pulsekit-mcp` → `pulsekit`，或直接跑源码 `scripts/pulsekit.py`）
 - **MCP Server**（`uvx pulsekit-mcp` 免克隆一行启动，或源码 `mcp/server.py`，纯标准库 stdio JSON-RPC 2.0）
 - **Agent 技能**（内置 `SKILL.md`，适配 Muse、Claude Code、Codex、OpenClaw）
+
+![pulsekit 真实终端演示](https://raw.githubusercontent.com/xiezai-777/pulsekit/main/assets/demo.gif)
+
+_由真实在线请求采集渲染（`pulsekit status`、`pulsekit digest` 与二次本地 SQLite 缓存命中），等待过程已剪短。_
 
 ---
 
