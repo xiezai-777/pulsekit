@@ -1,4 +1,4 @@
-<h1><img src="https://raw.githubusercontent.com/xiezai-777/pulsekit/main/assets/logo.svg" width="36" height="36" align="absmiddle" alt="pulsekit logo" /> pulsekit</h1>
+# pulsekit
 
 **English** · [简体中文](https://github.com/xiezai-777/pulsekit/blob/main/README_CN.md)
 
