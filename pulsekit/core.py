@@ -11,6 +11,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from . import cache as cache_mod
+from . import sanitize as sanitize_mod
 from . import state as state_mod
 from .channels import hn, producthunt, reddit, web_search
 
@@ -540,12 +541,17 @@ def cmd_read(target: str, *, use_cache: bool = True) -> dict[str, Any]:
     def _run() -> dict[str, Any]:
         if kind == "hn":
             post, chan = hn.read_item(ident, include_comments=False)
-            return {"post": post, "channel": chan}
-        if kind == "reddit":
+        elif kind == "reddit":
             post, chan = reddit.read_post(ident, subreddit=sub, include_comments=False)
-            return {"post": post, "channel": chan}
-        post, chan = producthunt.read_post(ident)
-        return {"post": post, "channel": chan}
+        else:
+            post, chan = producthunt.read_post(ident)
+        links = sanitize_mod.extract_external_links(
+            post.get("url"),
+            post.get("body"),
+            exclude_urls={str(post.get("discussion_url") or "")},
+        )
+        post["links"] = links
+        return {"post": post, "links": links, "channel": chan}
 
     return _cached_call("read", {"kind": kind, "sub": sub, "ident": ident}, _run, use_cache=use_cache)
 
@@ -559,9 +565,17 @@ def cmd_comments(target: str, *, count: int = 20, depth: int = 3, use_cache: boo
     def _run() -> dict[str, Any]:
         if kind == "hn":
             post, chan = hn.read_item(ident, include_comments=True, comment_count=count, max_depth=depth)
-            return {"post": post, "comments": post.get("comments", []), "channel": chan}
-        post, chan = reddit.read_post(ident, subreddit=sub, include_comments=True, comment_count=count, max_depth=depth)
-        return {"post": post, "comments": post.get("comments", []), "channel": chan}
+        else:
+            post, chan = reddit.read_post(ident, subreddit=sub, include_comments=True, comment_count=count, max_depth=depth)
+        comments = post.get("comments", [])
+        links = sanitize_mod.extract_external_links(
+            post.get("url"),
+            post.get("body"),
+            *(c.get("text") for c in comments),
+            exclude_urls={str(post.get("discussion_url") or "")},
+        )
+        post["links"] = links
+        return {"post": post, "comments": comments, "links": links, "channel": chan}
 
     return _cached_call(
         "comments",

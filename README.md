@@ -27,16 +27,20 @@ Ships as a single repo covering three workflows out of the box:
 
 ## Quick Start
 
+Run directly with [`uvx`](https://docs.astral.sh/uv/) (no clone needed once published on PyPI) or install via `pip`:
+
+```bash
+uvx pulsekit status
+# or
+pip install pulsekit
+```
+
+Or run straight from source (zero dependencies):
+
 ```bash
 git clone https://github.com/xiezai-777/pulsekit.git
 cd pulsekit
 python3 scripts/pulsekit.py status
-```
-
-Or install locally as the `pulsekit` command:
-
-```bash
-pip install .
 ```
 
 Example `pulsekit status` output:
@@ -116,6 +120,10 @@ git clone https://github.com/xiezai-777/pulsekit.git ~/workspace/custom-skills/p
 ### Claude Code (MCP)
 
 ```bash
+# Zero-clone via uvx (PyPI)
+claude mcp add pulsekit -- uvx --from pulsekit pulsekit-mcp
+
+# Or from a local clone
 claude mcp add pulsekit -- python3 /path/to/pulsekit/mcp/server.py
 ```
 
@@ -126,8 +134,8 @@ claude mcp add pulsekit -- python3 /path/to/pulsekit/mcp/server.py
 
 ```toml
 [mcp_servers.pulsekit]
-command = "python3"
-args = ["/path/to/pulsekit/mcp/server.py"]
+command = "uvx"
+args = ["--from", "pulsekit", "pulsekit-mcp"]
 ```
 
 **Cursor** (`.cursor/mcp.json`):
@@ -136,12 +144,14 @@ args = ["/path/to/pulsekit/mcp/server.py"]
 {
   "mcpServers": {
     "pulsekit": {
-      "command": "python3",
-      "args": ["/path/to/pulsekit/mcp/server.py"]
+      "command": "uvx",
+      "args": ["--from", "pulsekit", "pulsekit-mcp"]
     }
   }
 }
 ```
+
+_(Prefer a local clone? Set `command` to `"python3"` and `args` to `["/path/to/pulsekit/mcp/server.py"]`.)_
 
 Exposed MCP tools: `pulse_status`, `pulse_digest`, `pulse_top`, `pulse_search`, `pulse_read`, `pulse_comments`, `pulse_sub`, `pulse_subreddits`, `pulse_user`, `pulse_batch`, `pulse_watch`. Each returns both `content` and `structuredContent`, caps output at 100,000 chars, and sets `isError: true` on failures.
 

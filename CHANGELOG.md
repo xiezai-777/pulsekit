@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1 (2026-12-17)
+
+- **Packaged MCP entrypoint (`pulsekit-mcp`) & PyPI Trusted Publishing**: Moved the zero-dependency stdio MCP server into `pulsekit.mcp_server` (keeping `mcp/server.py` as a compatibility runner) and added `.github/workflows/publish.yml` so users can run `uvx --from pulsekit pulsekit-mcp` without cloning.
+- **Automatic external link extraction (`[links]`)**: `read` and `comments` now extract, sanitize, deduplicate, and classify external URLs (`[repo]`, `[paper]`, `[link]`) from post bodies and comment trees while stripping tracking parameters.
+
 ## v0.2.0 (2026-12-17)
 
 - **Cross-platform daily brief (`digest` / `pulse_digest`)**: Aggregates HN, selected Subreddits, and Product Hunt in parallel, deduplicates by canonical external URL and title similarity, and promotes stories trending on multiple platforms (`[CROSS-PLATFORM]`).

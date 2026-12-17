@@ -404,6 +404,24 @@ class V02FeatureTests(unittest.TestCase):
         self.assertTrue(b_res["results"][0]["ok"])
         self.assertFalse(b_res["results"][1]["ok"])
 
+    def test_extract_external_links_and_packaged_mcp(self) -> None:
+        links = sanitize.extract_external_links(
+            "Check out https://github.com/xiezai-777/pulsekit?utm_source=x and (https://arxiv.org/abs/2501.00001).",
+            "Duplicate https://github.com/xiezai-777/pulsekit and self https://news.ycombinator.com/item?id=1 and https://example.com/blog.",
+        )
+        self.assertEqual(
+            links,
+            [
+                {"kind": "repo", "url": "https://github.com/xiezai-777/pulsekit"},
+                {"kind": "paper", "url": "https://arxiv.org/abs/2501.00001"},
+                {"kind": "link", "url": "https://example.com/blog"},
+            ],
+        )
+        import pulsekit.mcp_server as pkg_mcp
+
+        self.assertEqual(len(pkg_mcp.TOOLS), 11)
+        self.assertIs(pkg_mcp.TOOLS, mcp_server.TOOLS)
+
 
 if __name__ == "__main__":
     unittest.main()

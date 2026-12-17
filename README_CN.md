@@ -27,16 +27,20 @@
 
 ## 快速开始
 
+使用 [`uvx`](https://docs.astral.sh/uv/) 免克隆一行运行（发布 PyPI 后直接可用），或通过 `pip` 安装：
+
+```bash
+uvx pulsekit status
+# 或
+pip install pulsekit
+```
+
+也可直接克隆源码运行（零第三方依赖）：
+
 ```bash
 git clone https://github.com/xiezai-777/pulsekit.git
 cd pulsekit
 python3 scripts/pulsekit.py status
-```
-
-也可直接安装为本机 `pulsekit` 命令：
-
-```bash
-pip install .
 ```
 
 `pulsekit status` 实测输出示例：
@@ -116,6 +120,10 @@ git clone https://github.com/xiezai-777/pulsekit.git ~/workspace/custom-skills/p
 ### Claude Code（MCP）
 
 ```bash
+# 通过 uvx 一行免克隆接入（PyPI）
+claude mcp add pulsekit -- uvx --from pulsekit pulsekit-mcp
+
+# 或使用本地克隆路径
 claude mcp add pulsekit -- python3 /path/to/pulsekit/mcp/server.py
 ```
 
@@ -126,8 +134,8 @@ claude mcp add pulsekit -- python3 /path/to/pulsekit/mcp/server.py
 
 ```toml
 [mcp_servers.pulsekit]
-command = "python3"
-args = ["/path/to/pulsekit/mcp/server.py"]
+command = "uvx"
+args = ["--from", "pulsekit", "pulsekit-mcp"]
 ```
 
 **Cursor**（`.cursor/mcp.json`）：
@@ -136,12 +144,14 @@ args = ["/path/to/pulsekit/mcp/server.py"]
 {
   "mcpServers": {
     "pulsekit": {
-      "command": "python3",
-      "args": ["/path/to/pulsekit/mcp/server.py"]
+      "command": "uvx",
+      "args": ["--from", "pulsekit", "pulsekit-mcp"]
     }
   }
 }
 ```
+
+_（使用本地源码时，将 `command` 改为 `"python3"`，`args` 改为 `["/path/to/pulsekit/mcp/server.py"]` 即可。）_
 
 暴露 11 个 MCP 工具：`pulse_status`、`pulse_digest`、`pulse_top`、`pulse_search`、`pulse_read`、`pulse_comments`、`pulse_sub`、`pulse_subreddits`、`pulse_user`、`pulse_batch`、`pulse_watch`。同时返回 `content` 与 `structuredContent`，带 100,000 字符安全上限与规范 `isError` 报错。
 

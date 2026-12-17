@@ -93,6 +93,11 @@ def _format_post(res: dict[str, Any], *, with_comments: bool = False) -> str:
         for c in comments:
             indent = "  " * int(c.get("depth", 0))
             parts.append(f"{indent}- **{c.get('author', '[deleted]')}** ({c.get('score', 0)} pts): {c.get('text', '')}")
+    links = res.get("links") or p.get("links") or []
+    if links:
+        parts.append(f"\n#### Links ({len(links)})")
+        for lk in links:
+            parts.append(f"- [{lk.get('kind', 'link')}] {lk.get('url', '')}")
     return wrap_untrusted("\n".join(parts))
 
 
