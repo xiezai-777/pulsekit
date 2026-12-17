@@ -1,0 +1,166 @@
+# pulsekit
+
+**English** · [简体中文](README_CN.md)
+
+[![CI](https://github.com/xiezai-777/pulsekit/actions/workflows/ci.yml/badge.svg)](https://github.com/xiezai-777/pulsekit/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.9%2B%20stdlib%20only-blue?style=flat)
+![Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen?style=flat)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat)
+
+**Free, login-free Reddit, Hacker News, and Product Hunt radar for AI agents.**
+Read posts, nested comment trees, hot feeds, cross-community search, and keyword velocity — no API keys, no cookies, no browser bloat, **Python standard library only**.
+
+Ships as a single repo covering three workflows out of the box:
+- **CLI** (`scripts/pulsekit.py` or `pip install .` → `pulsekit`)
+- **MCP Server** (`mcp/server.py`, zero-dependency JSON-RPC 2.0 over stdio)
+- **Agent Skill** (`SKILL.md` for Muse, Claude Code, Codex, and OpenClaw)
+
+---
+
+## Why pulsekit?
+
+- **Skip slow browsers & login walls**: Reddit returns `403` to datacenter IPs and automated clients; headless browsers are slow and burn agent steps.
+- **Automatic keyless fallbacks**: Every platform sits behind a public fallback chain (e.g., Reddit `.json` → Arctic Shift archive → You.com / Exa MCP → optional SearXNG) and tells you exactly which channel served the request.
+- **Zero dependencies, safe by default**: Pure Python 3.9+ stdlib, strictly read-only, SSRF-guarded, and wraps all external text in `<untrusted_content>` boundaries.
+
+---
+
+## Quick Start
+
+```bash
+git clone https://github.com/xiezai-777/pulsekit.git
+cd pulsekit
+python3 scripts/pulsekit.py status
+```
+
+Or install locally as the `pulsekit` command:
+
+```bash
+pip install .
+```
+
+Example `pulsekit status` output:
+
+```text
+| Channel       | Status | Latency | Detail                            |
+|---------------|--------|---------|-----------------------------------|
+| hn-algolia    | OK     | 1170ms  | OK (1 hit)                        |
+| hn-firebase   | OK     | 1405ms  | OK (500 ids)                      |
+| reddit-json   | DOWN   | 3420ms  | reddit:old-json(HTTP 403: Blocked)|
+| reddit-arctic | OK     | 3310ms  | OK (1 post)                       |
+| ph-atom       | OK     | 857ms   | OK (2 items)                      |
+| exa-mcp       | OK     | 1383ms  | OK (1 hit)                        |
+| searxng       | SKIP   | 0ms     | SKIP (set PULSEKIT_SEARXNG_URL)   |
+```
+
+Try a few commands:
+
+```bash
+pulsekit top all --count 5
+pulsekit sub LocalLLaMA --sort hot --count 10
+pulsekit search "AI agent" --source all --count 10
+pulsekit comments https://news.ycombinator.com/item?id=50924202 --count 15
+pulsekit watch "AI agent" "MCP" --source hn
+```
+
+---
+
+## Commands (8 Core Tools)
+
+| Command | Purpose | Example |
+|---|---|---|
+| `status` | Probe all channels concurrently with latency | `pulsekit status` |
+| `top` | Hot/latest feeds (`hn`, `reddit`, `ph`, `all`) | `pulsekit top all --count 5` |
+| `search` | Cross-community keyword search | `pulsekit search "MCP" --source all` |
+| `read` | Read a single HN, Reddit, or Product Hunt post | `pulsekit read <url-or-id>` |
+| `comments` | Read a post and its nested comment tree (HN / Reddit) | `pulsekit comments <url-or-id> --depth 3` |
+| `sub` | Browse a subreddit (`hot`, `new`, `top`, `rising`) | `pulsekit sub LocalLLaMA --count 10` |
+| `subreddits` | Search subreddits by name prefix | `pulsekit subreddits LocalLLM` |
+| `watch` | Track keyword mention velocity vs local rolling median | `pulsekit watch "AI agent" "MCP"` |
+
+Pass `--json` to any command for strict machine-readable JSON on `stdout` (channel & elapsed time go to `stderr`).
+
+---
+
+## Fallback Channels
+
+Every run prints `[pulsekit] channel=... elapsed=...s` so you always know which upstream answered:
+
+| Platform | Primary → Fallbacks |
+|---|---|
+| **Hacker News** | Algolia HN API → Official Firebase API → `hnrss.org` |
+| **Reddit** | `www.reddit.com` `.json` → `old.reddit.com` `.json` → Arctic Shift API → You.com / Exa MCP → SearXNG |
+| **Product Hunt** | Official Atom Feed (`--category <slug>`) → Exa MCP → SearXNG |
+
+For channel quirks, rate pacing, and optional environment variables (`PULSEKIT_STATE`, `PULSEKIT_SEARXNG_URL`, `PULSEKIT_REDDIT_DEFAULT_SUBS`, etc.), see [docs/channels.md](docs/channels.md).
+
+---
+
+## AI Agent & MCP Integration
+
+### Agent Skill (Muse / Skill-compatible Agents)
+
+```bash
+git clone https://github.com/xiezai-777/pulsekit.git ~/workspace/custom-skills/pulsekit
+```
+
+### Claude Code (MCP)
+
+```bash
+claude mcp add pulsekit -- python3 /path/to/pulsekit/mcp/server.py
+```
+
+<details>
+<summary>Codex & Cursor MCP configuration (8 exposed tools)</summary>
+
+**Codex** (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.pulsekit]
+command = "python3"
+args = ["/path/to/pulsekit/mcp/server.py"]
+```
+
+**Cursor** (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "pulsekit": {
+      "command": "python3",
+      "args": ["/path/to/pulsekit/mcp/server.py"]
+    }
+  }
+}
+```
+
+Exposed MCP tools: `pulse_status`, `pulse_top`, `pulse_search`, `pulse_read`, `pulse_comments`, `pulse_sub`, `pulse_subreddits`, `pulse_watch`. Each returns both `content` and `structuredContent`, caps output at 100,000 chars, and sets `isError: true` on failures.
+
+</details>
+
+---
+
+## Security & Boundaries
+
+- **Read-only & zero-auth**: Never logs in, stores cookies, or executes write actions.
+- **SSRF protection**: Blocks private, loopback, and link-local hosts (including redirect targets); only explicitly configured local SearXNG opts in.
+- **Prompt-injection boundary**: Strips HTML/control characters and wraps third-party text in tag-escaped `<untrusted_content>` blocks.
+- **Bounded resources**: 5 MB hard response cap, strict request timeouts, and atomic JSON state writes for `watch`.
+
+---
+
+## Development & Tests
+
+Run the offline test suite (no network required):
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## Links
+
+- Channel architecture & env vars: [docs/channels.md](docs/channels.md)
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- License: [MIT](LICENSE)
