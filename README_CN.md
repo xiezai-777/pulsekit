@@ -1,7 +1,8 @@
 # pulsekit
 
-[English](README.md) · **简体中文**
+[English](https://github.com/xiezai-777/pulsekit/blob/main/README.md) · **简体中文**
 
+[![PyPI](https://img.shields.io/pypi/v/pulsekit-mcp.svg?style=flat)](https://pypi.org/project/pulsekit-mcp/)
 [![CI](https://github.com/xiezai-777/pulsekit/actions/workflows/ci.yml/badge.svg)](https://github.com/xiezai-777/pulsekit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.9%2B%20stdlib%20only-blue?style=flat)
 ![Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen?style=flat)
@@ -10,9 +11,9 @@
 **免 API Key、免登录、零依赖的 Reddit / Hacker News / Product Hunt 情报雷达。**
 读帖全文、抓嵌套评论树、刷热门榜、跨社区搜索、跟踪关键词热度涨速——不用 Cookie、不开笨重浏览器，**纯 Python 标准库实现**。
 
-一个仓库开箱支持三种用法：
-- **CLI 命令行**（直接跑 `scripts/pulsekit.py` 或 `pip install .` 安装 `pulsekit` 命令）
-- **MCP Server**（`mcp/server.py`，零依赖手写 stdio JSON-RPC 2.0）
+一个零依赖包开箱支持三种用法：
+- **CLI 命令行**（`pip install pulsekit-mcp` → `pulsekit`，或直接跑源码 `scripts/pulsekit.py`）
+- **MCP Server**（`uvx pulsekit-mcp` 免克隆一行启动，或源码 `mcp/server.py`，纯标准库 stdio JSON-RPC 2.0）
 - **Agent 技能**（内置 `SKILL.md`，适配 Muse、Claude Code、Codex、OpenClaw）
 
 ---
@@ -81,8 +82,8 @@ pulsekit watch "AI agent" "MCP" --source hn
 | `digest` | 跨平台每日简报，自动置顶高亮多榜共振热点 | `pulsekit digest --subs LocalLLaMA,programming --since 24h` |
 | `top` | 拉取热门/最新榜单（`hn` / `reddit` / `ph` / `all`） | `pulsekit top all --count 5 --min-score 20` |
 | `search` | 跨三平台关键词搜索 | `pulsekit search "MCP" --source all` |
-| `read` | 读取单条 HN / Reddit / Product Hunt 帖详情 | `pulsekit read <url-or-id>` |
-| `comments` | 读取帖子正文与嵌套评论树（HN / Reddit） | `pulsekit comments <url-or-id> --depth 3` |
+| `read` | 读取单条 HN / Reddit / PH 帖详情（自动提取外部 `[links]`） | `pulsekit read <url-or-id>` |
+| `comments` | 读取正文、嵌套评论树及外部 `[links]`（HN / Reddit） | `pulsekit comments <url-or-id> --depth 3` |
 | `sub` | 浏览指定 Subreddit（默认过滤 `[removed]` 脏帖） | `pulsekit sub LocalLLaMA --count 10` |
 | `subreddits` | 按前缀检索 Subreddit 社区 | `pulsekit subreddits LocalLLM` |
 | `user` | 查看 HN / Reddit 用户资料与近期发帖 | `pulsekit user hn:pg` / `pulsekit user u/name` |
@@ -107,7 +108,7 @@ pulsekit watch "AI agent" "MCP" --source hn
 | **Reddit** | `www.reddit.com` `.json` → `old.reddit.com` `.json` → Arctic Shift API → You.com / Exa MCP → SearXNG |
 | **Product Hunt** | 官方 Atom Feed（支持 `--category`）→ Exa MCP → SearXNG |
 
-各通道特性、限流节流机制与可选环境变量（`PULSEKIT_STATE`、`PULSEKIT_SEARXNG_URL`、`PULSEKIT_REDDIT_DEFAULT_SUBS` 等）见 [docs/channels.md](docs/channels.md)。
+各通道特性、限流节流机制与可选环境变量（`PULSEKIT_STATE`、`PULSEKIT_CACHE_TTL`、`PULSEKIT_SEARXNG_URL`、`PULSEKIT_REDDIT_DEFAULT_SUBS` 等）见 [docs/channels.md](https://github.com/xiezai-777/pulsekit/blob/main/docs/channels.md)。
 
 ---
 
@@ -182,6 +183,7 @@ python3 -m unittest discover -s tests -v
 
 ## 相关文档
 
-- 通道架构与环境变量：[docs/channels.md](docs/channels.md)
-- 版本更新记录：[CHANGELOG.md](CHANGELOG.md)
-- 开源协议：[MIT](LICENSE)
+- PyPI 主页：[pulsekit-mcp](https://pypi.org/project/pulsekit-mcp/)
+- 通道架构与环境变量：[docs/channels.md](https://github.com/xiezai-777/pulsekit/blob/main/docs/channels.md)
+- 版本更新记录：[CHANGELOG.md](https://github.com/xiezai-777/pulsekit/blob/main/CHANGELOG.md)
+- 开源协议：[MIT](https://github.com/xiezai-777/pulsekit/blob/main/LICENSE)

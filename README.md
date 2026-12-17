@@ -1,7 +1,8 @@
 # pulsekit
 
-**English** · [简体中文](README_CN.md)
+**English** · [简体中文](https://github.com/xiezai-777/pulsekit/blob/main/README_CN.md)
 
+[![PyPI](https://img.shields.io/pypi/v/pulsekit-mcp.svg?style=flat)](https://pypi.org/project/pulsekit-mcp/)
 [![CI](https://github.com/xiezai-777/pulsekit/actions/workflows/ci.yml/badge.svg)](https://github.com/xiezai-777/pulsekit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.9%2B%20stdlib%20only-blue?style=flat)
 ![Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen?style=flat)
@@ -10,9 +11,9 @@
 **Free, login-free Reddit, Hacker News, and Product Hunt radar for AI agents.**
 Read posts, nested comment trees, hot feeds, cross-community search, and keyword velocity — no API keys, no cookies, no browser bloat, **Python standard library only**.
 
-Ships as a single repo covering three workflows out of the box:
-- **CLI** (`scripts/pulsekit.py` or `pip install .` → `pulsekit`)
-- **MCP Server** (`mcp/server.py`, zero-dependency JSON-RPC 2.0 over stdio)
+Ships as one zero-dependency package covering three workflows out of the box:
+- **CLI** (`pip install pulsekit-mcp` → `pulsekit`, or `scripts/pulsekit.py` from source)
+- **MCP Server** (`uvx pulsekit-mcp` zero-clone 1-liner, or `mcp/server.py`, stdlib JSON-RPC 2.0)
 - **Agent Skill** (`SKILL.md` for Muse, Claude Code, Codex, and OpenClaw)
 
 ---
@@ -81,8 +82,8 @@ pulsekit watch "AI agent" "MCP" --source hn
 | `digest` | Cross-platform daily brief with multi-platform resonance highlight | `pulsekit digest --subs LocalLLaMA,programming --since 24h` |
 | `top` | Hot/latest feeds (`hn`, `reddit`, `ph`, `all`) | `pulsekit top all --count 5 --min-score 20` |
 | `search` | Cross-community keyword search | `pulsekit search "MCP" --source all` |
-| `read` | Read a single HN, Reddit, or Product Hunt post | `pulsekit read <url-or-id>` |
-| `comments` | Read a post and its nested comment tree (HN / Reddit) | `pulsekit comments <url-or-id> --depth 3` |
+| `read` | Read a single HN, Reddit, or PH post (with extracted `[links]`) | `pulsekit read <url-or-id>` |
+| `comments` | Read a post, nested comment tree, and extracted `[links]` | `pulsekit comments <url-or-id> --depth 3` |
 | `sub` | Browse a subreddit (auto-filters `[removed]` posts) | `pulsekit sub LocalLLaMA --count 10` |
 | `subreddits` | Search subreddits by name prefix | `pulsekit subreddits LocalLLM` |
 | `user` | Inspect a HN or Reddit user profile & recent posts | `pulsekit user hn:pg` / `pulsekit user u/name` |
@@ -107,7 +108,7 @@ Every run prints `[pulsekit] channel=... elapsed=...s` so you always know which 
 | **Reddit** | `www.reddit.com` `.json` → `old.reddit.com` `.json` → Arctic Shift API → You.com / Exa MCP → SearXNG |
 | **Product Hunt** | Official Atom Feed (`--category <slug>`) → Exa MCP → SearXNG |
 
-For channel quirks, rate pacing, and optional environment variables (`PULSEKIT_STATE`, `PULSEKIT_SEARXNG_URL`, `PULSEKIT_REDDIT_DEFAULT_SUBS`, etc.), see [docs/channels.md](docs/channels.md).
+For channel quirks, rate pacing, and optional environment variables (`PULSEKIT_STATE`, `PULSEKIT_CACHE_TTL`, `PULSEKIT_SEARXNG_URL`, `PULSEKIT_REDDIT_DEFAULT_SUBS`, etc.), see [docs/channels.md](https://github.com/xiezai-777/pulsekit/blob/main/docs/channels.md).
 
 ---
 
@@ -182,6 +183,7 @@ python3 -m unittest discover -s tests -v
 
 ## Links
 
-- Channel architecture & env vars: [docs/channels.md](docs/channels.md)
-- Changelog: [CHANGELOG.md](CHANGELOG.md)
-- License: [MIT](LICENSE)
+- PyPI package: [pulsekit-mcp](https://pypi.org/project/pulsekit-mcp/)
+- Channel architecture & env vars: [docs/channels.md](https://github.com/xiezai-777/pulsekit/blob/main/docs/channels.md)
+- Changelog: [CHANGELOG.md](https://github.com/xiezai-777/pulsekit/blob/main/CHANGELOG.md)
+- License: [MIT](https://github.com/xiezai-777/pulsekit/blob/main/LICENSE)
