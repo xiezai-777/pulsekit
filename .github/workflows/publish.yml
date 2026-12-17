@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/pulsekit
+      url: https://pypi.org/p/pulsekit-mcp
     permissions:
       id-token: write
       contents: read

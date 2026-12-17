@@ -27,12 +27,14 @@
 
 ## 快速开始
 
-使用 [`uvx`](https://docs.astral.sh/uv/) 免克隆一行运行（发布 PyPI 后直接可用），或通过 `pip` 安装：
+从 PyPI 安装（`pulsekit-mcp` 同时提供 `pulsekit` 命令行与 `pulsekit-mcp` 服务），或用 [`uvx`](https://docs.astral.sh/uv/) 免安装运行：
 
 ```bash
-uvx pulsekit status
-# 或
-pip install pulsekit
+pip install pulsekit-mcp
+pulsekit status
+
+# 或免安装直接运行
+uvx --from pulsekit-mcp pulsekit status
 ```
 
 也可直接克隆源码运行（零第三方依赖）：
@@ -121,7 +123,7 @@ git clone https://github.com/xiezai-777/pulsekit.git ~/workspace/custom-skills/p
 
 ```bash
 # 通过 uvx 一行免克隆接入（PyPI）
-claude mcp add pulsekit -- uvx --from pulsekit pulsekit-mcp
+claude mcp add pulsekit -- uvx pulsekit-mcp
 
 # 或使用本地克隆路径
 claude mcp add pulsekit -- python3 /path/to/pulsekit/mcp/server.py
@@ -135,7 +137,7 @@ claude mcp add pulsekit -- python3 /path/to/pulsekit/mcp/server.py
 ```toml
 [mcp_servers.pulsekit]
 command = "uvx"
-args = ["--from", "pulsekit", "pulsekit-mcp"]
+args = ["pulsekit-mcp"]
 ```
 
 **Cursor**（`.cursor/mcp.json`）：
@@ -145,7 +147,7 @@ args = ["--from", "pulsekit", "pulsekit-mcp"]
   "mcpServers": {
     "pulsekit": {
       "command": "uvx",
-      "args": ["--from", "pulsekit", "pulsekit-mcp"]
+      "args": ["pulsekit-mcp"]
     }
   }
 }
